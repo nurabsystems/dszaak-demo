@@ -15,7 +15,8 @@
     "express": "^5.3.0",
     "mongoose": "^9.13.1",
     "multer": "^2.5.0",
-    "nerdamer": "^2.1.0"
+    "nerdamer": "^2.1.0",
+    "xlsx": "file:xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
