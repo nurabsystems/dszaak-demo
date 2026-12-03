@@ -48,3 +48,26 @@ Super Admins need to upload bulk questions without breaking the database.
    ```bash
    git clone https://github.com/nurabsystems/dszaak-demo.git
    cd dszaak-demo
+
+   
+
+2. Backend Setup:
+
+bash
+cd backend
+npm install
+# Create a .env file with your MongoDB URI
+echo "MONGO_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/dszaak" > .env
+npm start
+Frontend Setup:
+
+bash
+cd ../frontend
+npm install
+# Create a .env file pointing to your local backend
+echo "VITE_API_URL=http://localhost:5000" > .env
+npm run dev
+
+🏗 Architectural Note
+The codebase is intentionally componentized. App.jsx acts solely as a layout shell, while heavy lifting is delegated to SymbolicChecker.jsx and ExcelUploader.jsx. This ensures maintainability and makes it easy to drop these components into a larger LMS codebase.
+
