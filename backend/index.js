@@ -119,7 +119,7 @@ app.post('/api/check-answer', (req, res) => {
 });
 
 
-// Add this route BEFORE app.listen()
+
 app.post('/api/upload-questions', upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded.' });
@@ -172,6 +172,134 @@ app.post('/api/upload-questions', upload.single('file'), (req, res) => {
   }
 });
 
+
+
+// ============================================================
+// SHARED v1 API – DEMO FOR WEB + MOBILE INTEGRATION (PRD WEB-04 / MOB sync)
+// ============================================================
+
+const crypto = require('crypto');
+
+// In-memory demo store (swap to MongoDB later)
+const v1Questions = {
+  'Q-ALG-0001': {
+    id: 'Q-ALG-0001',
+    text: 'x^2 + 2x + 1',
+    difficulty: 'medium',
+    mcqOptions: ['(x+1)^2', '(x+1)(x+1)', '(x-1)^2', 'x^2 + 1'],
+    answerKey: '(x+1)^2',
+    topic: 'Algebraic Expression',
+  },
+  'Q-ALG-0002': {
+    id: 'Q-ALG-0002',
+    text: 'x^2 - 1',
+    difficulty: 'easy',
+    mcqOptions: ['(x-1)(x+1)', '(x+1)^2', 'x^2 + 1', '(x-1)^2'],
+    answerKey: '(x-1)(x+1)',
+    topic: 'Algebraic Expression',
+  },
+};
+
+// Idempotency store: key -> response
+const v1Attempts = new Map();
+// Simple progress store (replace with MongoDB in real app)
+const v1Progress = new Map();
+
+// Helper: normalize harmless formatting
+function normalizeMathInput(str) {
+  return String(str || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/\*/g, '')
+    .toLowerCase();
+}
+
+// Helper: server-side math equivalence
+function isMathEquivalent(studentAnswer, correctAnswer) {
+  try {
+    const targetExpr = nerdamer(correctAnswer);
+    const studentExpr = nerdamer(studentAnswer);
+    const difference = nerdamer(`(${targetExpr.text()}) - (${studentExpr.text()})`).simplify();
+    const simplified = difference.text();
+    return simplified === '0' || simplified === '0*x^2+0*x+0';
+  } catch (e) {
+    return false;
+  }
+}
+
+// GET /api/v1/questions/:id – versioned question endpoint
+app.get('/api/v1/questions/:id', (req, res) => {
+  const q = v1Questions[req.params.id];
+  if (!q) return res.status(404).json({ error: 'Question not found' });
+
+  res.json({
+    apiVersion: 'v1',
+    question: q,
+  });
+});
+
+// POST /api/v1/attempts – idempotent submission
+// Header required: Idempotency-Key
+app.post('/api/v1/attempts', (req, res) => {
+  const idemKey = req.header('Idempotency-Key');
+  if (!idemKey) {
+    return res.status(400).json({ error: 'Idempotency-Key header is required' });
+  }
+
+  // If already processed, return the same response
+  if (v1Attempts.has(idemKey)) {
+    return res.json({
+      ...v1Attempts.get(idemKey),
+      deduplicated: true,
+    });
+  }
+
+  const { questionId, mode, answer } = req.body;
+  const question = v1Questions[questionId];
+  if (!question) {
+    return res.status(404).json({ error: 'Question not found' });
+  }
+
+  let isCorrect = false;
+  if (mode === 'mcq') {
+    isCorrect = normalizeMathInput(answer) === normalizeMathInput(question.answerKey);
+  } else {
+    // typed, mixed, auto -> use symbolic equivalence
+    isCorrect = isMathEquivalent(answer, question.answerKey);
+  }
+
+  const xpAwarded = isCorrect ? 10 : 0;
+
+  // update progress (simple demo)
+  const userId = req.body.userId || 'demo-user';
+  const current = v1Progress.get(userId) || { xp: 0, attempts: 0 };
+  current.xp += xpAwarded;
+  current.attempts += 1;
+  v1Progress.set(userId, current);
+
+  const response = {
+    attemptId: crypto.randomUUID(),
+    questionId,
+    mode,
+    isCorrect,
+    xpAwarded,
+    progress: current,
+    message: isCorrect ? 'Correct! Mathematically equivalent.' : 'Incorrect.',
+  };
+
+  v1Attempts.set(idemKey, response);
+  res.json(response);
+});
+
+// GET /api/v1/progress/:userId – shared progress endpoint
+app.get('/api/v1/progress/:userId', (req, res) => {
+  const progress = v1Progress.get(req.params.userId) || { xp: 0, attempts: 0 };
+  res.json({
+    apiVersion: 'v1',
+    userId: req.params.userId,
+    progress,
+  });
+});
 
 
 

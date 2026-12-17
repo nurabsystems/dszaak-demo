@@ -1,5 +1,6 @@
 import SymbolicChecker from './components/SymbolicChecker';
 import ExcelUploader from './components/ExcelUploader';
+import SharedApiDemo from './components/SharedApiDemo';
 import './index.css';
 import './App.css';
 
@@ -17,6 +18,7 @@ function App() {
       <main>
         <SymbolicChecker />
         <ExcelUploader />
+        <SharedApiDemo />
       </main>
     </div>
   );
